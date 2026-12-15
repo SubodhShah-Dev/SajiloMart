@@ -1,12 +1,19 @@
 services:
   - type: web
     name: sajilomart-api
-    env: node
+    runtime: node
+    plan: free
+    region: singapore
+    branch: step/07-deployment
     buildCommand: npm ci --include=dev && npm run build
     startCommand: npm run start:backend
     healthCheckPath: /api/health
-    autoDeploy: true
+    autoDeployTrigger: commit
     envVars:
+      # Pin the runtime: `engines.node` in package.json is an unbounded range,
+      # which Render resolves to the latest Node release.
+      - key: NODE_VERSION
+        value: 24.24.0
       - key: NODE_ENV
         value: production
       - key: BACKEND_URL
@@ -33,8 +40,10 @@ services:
         sync: false
       - key: DB_SSL
         value: true
+      # Secret file uploaded in the Render Dashboard (Blueprint files cannot
+      # declare secret files). Render mounts it at /etc/secrets/<filename>.
       - key: DB_SSL_CA_PATH
-        value: certs/aiven-ca.pem
+        value: /etc/secrets/tidb-ca.pem
       - key: GOOGLE_CLIENT_ID
         sync: false
       - key: GOOGLE_CLIENT_SECRET
@@ -49,7 +58,3 @@ services:
         value: 100
       - key: SELLER_UNVERIFIED_LISTING_LIMIT
         value: 5
-    disk:
-      name: certs
-      mountPath: /opt/render/project/src/certs
-      sizeGB: 1
