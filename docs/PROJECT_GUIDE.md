@@ -47,9 +47,10 @@ multi-currency, production deployment, and **identity documents for KYC**.
   Tailwind CSS, Lucide React, Recharts.
 - **Backend:** Node.js, Express, TypeScript, TypeORM, MySQL, Winston, Morgan,
   Helmet, CORS.
-- **Database:** MySQL on Aiven, managed exclusively through TypeORM migrations.
-- **Deployment:** Vercel (frontend), provider-independent backend, Aiven
-  (database).
+- **Database:** MySQL 8 in development; a MySQL-compatible managed service in
+  production, managed exclusively through TypeORM migrations.
+- **Deployment:** A single-origin Render web service serves the built SPA and
+  `/api`; the database is a managed MySQL-compatible service reached over TLS.
 
 ## 4. Architecture rules
 
@@ -121,6 +122,19 @@ The production deployment serves the SPA and the API from one origin.
   and cookies need `SameSite=None` (which requires HTTPS).
 - Entity relations are typed `Relation<T>` so the compiled ESM build does not evaluate entity
   classes in decorator metadata at import time (which breaks with circular entity imports).
+
+#### Free-tier deployment target
+
+- `render.yaml` declares the web service: `plan: free`, `region: singapore`, and
+  `NODE_VERSION` pinned because the root `engines.node` range is unbounded.
+- The managed database is reached on port `4000` with `DB_SSL=true` and
+  `DB_SSL_CA_PATH=/etc/secrets/tidb-ca.pem`. The CA is uploaded as a Render
+  secret file; Blueprint files cannot declare secret files.
+- Render Free has no `preDeployCommand`, so migrations and `create:admin` are run
+  from a trusted machine against the production database **before** the service
+  is deployed. `npm run seed` is never run against production.
+- `BACKEND_URL` and `FRONTEND_URL` must be the same origin; `SameSite=Lax` auth
+  cookies depend on it.
 
 
 ### Seller trust tiers

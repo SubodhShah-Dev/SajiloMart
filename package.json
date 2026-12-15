@@ -18,7 +18,8 @@
     "typecheck": "npm run typecheck -w backend && npm run typecheck -w frontend",
     "lint": "npm run lint -w backend && npm run lint -w frontend",
     "test": "npm run test -w backend",
-    "start:backend": "npm run start -w backend"
+    "start:backend": "npm run start -w backend",
+    "tunnel": "concurrently --names api,web --prefix-colors blue,green \"cloudflared tunnel --url http://localhost:5000\" \"cloudflared tunnel --url http://localhost:5173\""
   },
   "devDependencies": {
     "@types/bcrypt": "^6.0.0",
