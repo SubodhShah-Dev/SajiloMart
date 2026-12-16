@@ -10,6 +10,7 @@ import type { AppDispatch, RootState } from "../../store";
 import { setCredentials, setPendingRedirect } from "../../store/slices/authSlice";
 import { getApiBaseUrl, registerUser } from "../../services/api";
 import { hydrateAccountData } from "../../hooks/hydrateAccountData";
+import { completeAuthIntent } from "../../lib/completeAuthIntent";
 import { GoogleAuthButton } from "./GoogleAuthButton";
 
 const registerSchema = z
@@ -68,7 +69,7 @@ export const RegisterForm = ({ onSwitchToLogin }: RegisterFormProps) => {
       dispatch(setCredentials(user));
       dispatch(setPendingRedirect(null));
       await hydrateAccountData(dispatch);
-      navigate(from, { replace: true });
+      await completeAuthIntent(dispatch, navigate, from);
     } catch (error) {
       setServerError(
         error instanceof Error ? error.message : "Unable to create your account.",

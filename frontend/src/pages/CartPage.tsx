@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { NavLink, useNavigate } from "react-router-dom";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { Trash2, Plus, Minus, ArrowLeft, CreditCard } from "lucide-react";
 import { Button, Card, CardContent, CardHeader, CardTitle, Badge, Input } from "../components/ui";
 import type { CartItem } from "../store/slices/cartSlice";
@@ -8,13 +8,19 @@ import type { RootState, AppDispatch } from "../store";
 import { updateQuantity, removeFromCart, clearCart, setCart } from "../store/slices/cartSlice";
 import { getCart, updateCartQty, removeCartItem, clearCart as apiClearCart } from "../services/api";
 import { selectIsAuthenticated } from "../store/slices/authSlice";
+import { getStockState, stockToneTextClass } from "../lib/stock";
 
 export const CartPage = () => {
   const cartItems = useSelector((state: RootState) => state.cart.items);
   const isAuthenticated = useSelector(selectIsAuthenticated);
   const dispatch = useDispatch<AppDispatch>();
   const navigate = useNavigate();
+  const location = useLocation();
   const [loading, setLoading] = useState(true);
+  const [cartError, setCartError] = useState<string | null>(null);
+
+  // Set by completeAuthIntent when the replayed action could not be finished.
+  const flash = (location.state as { flash?: string } | null)?.flash ?? null;
 
   // The backend has no tax or shipping policy yet, so the cart must show the
   // same amount the order will actually be charged.
@@ -33,8 +39,10 @@ export const CartPage = () => {
 
       try {
         const cart = await getCart();
-        if (mounted && cart.items?.length) {
-          dispatch(setCart(cart.items));
+        if (mounted) {
+          // Always replace local state so a removed or checked-out item cannot
+          // linger from an earlier session.
+          dispatch(setCart(cart.items ?? []));
         }
       } catch {
         // Failed to fetch cart, keep local state
@@ -56,21 +64,35 @@ export const CartPage = () => {
       return;
     }
 
+    const item = cartItems.find((entry) => entry.product.id === productId);
+    const stockState = item ? getStockState(item.product) : null;
+    const maxQuantity = stockState ? Math.max(1, stockState.maxQuantity) : quantity;
+    const clamped = Math.min(quantity, maxQuantity);
+
+    setCartError(null);
+
+    if (stockState && clamped < quantity) {
+      setCartError(
+        stockState.available > 0
+          ? `Only ${stockState.available} available for ${item?.product.name ?? "this item"}.`
+          : `${item?.product.name ?? "This item"} is out of stock.`,
+      );
+    }
+
     // Optimistic update
-    dispatch(updateQuantity({ productId, quantity }));
+    dispatch(updateQuantity({ productId, quantity: clamped }));
 
     if (isAuthenticated) {
       try {
-        await updateCartQty(productId, { quantity });
+        await updateCartQty(productId, { quantity: clamped });
       } catch (error) {
         // Revert on error - fetch fresh cart
-        const message = error instanceof Error ? error.message : "Failed to update quantity";
-        console.error(message);
+        setCartError(
+          error instanceof Error ? error.message : "Failed to update quantity",
+        );
         try {
           const cart = await getCart();
-          if (cart.items?.length) {
-            dispatch(setCart(cart.items));
-          }
+          dispatch(setCart(cart.items ?? []));
         } catch {
           // Keep optimistic update if fetch also fails
         }
@@ -87,13 +109,12 @@ export const CartPage = () => {
         await removeCartItem(productId);
       } catch (error) {
         // Revert on error - fetch fresh cart
-        const message = error instanceof Error ? error.message : "Failed to remove item";
-        console.error(message);
+        setCartError(
+          error instanceof Error ? error.message : "Failed to remove item",
+        );
         try {
           const cart = await getCart();
-          if (cart.items?.length) {
-            dispatch(setCart(cart.items));
-          }
+          dispatch(setCart(cart.items ?? []));
         } catch {
           // Keep optimistic update if fetch also fails
         }
@@ -109,13 +130,12 @@ export const CartPage = () => {
       try {
         await apiClearCart();
       } catch (error) {
-        const message = error instanceof Error ? error.message : "Failed to clear cart";
-        console.error(message);
+        setCartError(
+          error instanceof Error ? error.message : "Failed to clear cart",
+        );
         try {
           const cart = await getCart();
-          if (cart.items?.length) {
-            dispatch(setCart(cart.items));
-          }
+          dispatch(setCart(cart.items ?? []));
         } catch {
           // Keep optimistic update if fetch also fails
         }
@@ -149,7 +169,7 @@ export const CartPage = () => {
           </div>
           <h1 className="text-3xl font-bold text-text-primary mb-4">Sign In to View Cart</h1>
           <p className="text-lg text-text-secondary mb-8">You need to be signed in to view and manage your cart.</p>
-          <NavLink to="/auth" className="inline-flex items-center gap-2">
+          <NavLink to="/login" state={{ from: "/cart" }} className="inline-flex items-center gap-2">
             <Button variant="primary" size="lg">
               Sign In
             </Button>
@@ -163,6 +183,14 @@ export const CartPage = () => {
     return (
       <div className="min-h-screen bg-background py-16 px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-2xl text-center">
+          {flash && (
+            <div
+              role="alert"
+              className="mb-6 rounded-lg border border-accent/30 bg-accent/5 p-3 text-sm text-accent text-left"
+            >
+              {flash}
+            </div>
+          )}
           <div className="mx-auto mb-8 w-20 h-20 rounded-full bg-surface flex items-center justify-center">
             <svg className="h-10 w-10 text-text-muted" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
@@ -185,12 +213,34 @@ export const CartPage = () => {
       <div className="mx-auto max-w-screen-2xl">
         <h1 className="text-3xl font-bold text-text-primary mb-8">Shopping Cart</h1>
 
+        {flash && (
+          <div
+            role="alert"
+            className="mb-6 rounded-lg border border-accent/30 bg-accent/5 p-3 text-sm text-accent"
+          >
+            {flash}
+          </div>
+        )}
+
+        {cartError && (
+          <div
+            role="alert"
+            className="mb-6 rounded-lg border border-accent/30 bg-accent/5 p-3 text-sm text-accent"
+          >
+            {cartError}
+          </div>
+        )}
+
         <div className="grid gap-8 lg:grid-cols-3">
           <div className="lg:col-span-2">
             <Card variant="outlined">
               <CardContent className="p-0">
                 <div className="divide-y divide-border">
-                  {cartItems.map((item: CartItem) => (
+                  {cartItems.map((item: CartItem) => {
+                    const stockState = getStockState(item.product);
+                    const atStockLimit = item.quantity >= Math.max(1, stockState.available);
+
+                    return (
                     <div key={item.product.id} className="flex gap-4 p-6">
                       <div className="relative w-24 h-24 flex-shrink-0 rounded-lg overflow-hidden bg-surface-hover">
                         <img
@@ -205,6 +255,11 @@ export const CartPage = () => {
                           <div>
                             <h3 className="font-medium text-text-primary line-clamp-2">{item.product.name}</h3>
                             <p className="text-sm text-text-secondary mt-1">Category: {item.product.category}</p>
+                            <p className={`text-sm mt-1 ${stockToneTextClass[stockState.tone]}`}>
+                              {stockState.tone === "in"
+                                ? `${stockState.available} available`
+                                : stockState.label}
+                            </p>
                           </div>
                           <button
                             type="button"
@@ -235,14 +290,15 @@ export const CartPage = () => {
                                 value={item.quantity}
                                 onChange={(e) => handleQuantityChange(item.product.id, parseInt(e.target.value) || 1)}
                                 min={1}
-                                max={99}
+                                max={Math.max(1, stockState.available)}
                                 className="w-16 text-center border-0 focus-visible:ring-0 py-1.5"
                                 size="sm"
                               />
                               <button
                                 type="button"
                                 onClick={() => handleQuantityChange(item.product.id, item.quantity + 1)}
-                                className="p-2 text-text-secondary hover:text-text-primary hover:bg-surface-hover transition-colors"
+                                disabled={atStockLimit}
+                                className="p-2 text-text-secondary hover:text-text-primary hover:bg-surface-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                                 aria-label="Increase quantity"
                               >
                                 <Plus className="h-4 w-4" aria-hidden="true" />
@@ -256,7 +312,8 @@ export const CartPage = () => {
                         </div>
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </CardContent>
             </Card>

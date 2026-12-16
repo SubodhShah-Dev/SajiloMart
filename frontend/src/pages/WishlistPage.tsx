@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { NavLink } from "react-router-dom";
+import { NavLink, useLocation } from "react-router-dom";
 import { Heart, Trash2, ShoppingCart, Share2 } from "lucide-react";
 import { Button, Card, CardContent } from "../components/ui";
 import { ProductCard } from "../components/product/ProductCard";
-import type { Product } from "../services/api";
+import { addCartItem, type Product } from "../services/api";
 import { useSelector, useDispatch } from "react-redux";
 import type { RootState, AppDispatch } from "../store";
 import {
@@ -13,7 +13,7 @@ import {
   selectWishlistStatus,
 } from "../store/slices/wishlistSlice";
 import { useWishlistToggle } from "../hooks/useWishlistToggle";
-import { addToCart } from "../store/slices/cartSlice";
+import { setCart } from "../store/slices/cartSlice";
 
 export const WishlistPage = () => {
   const isAuthenticated = useSelector((state: RootState) => state.auth.isAuthenticated);
@@ -21,16 +21,33 @@ export const WishlistPage = () => {
   const wishlistError = useSelector((state: RootState) => selectWishlistError(state));
   const wishlistStatus = useSelector((state: RootState) => selectWishlistStatus(state));
   const dispatch = useDispatch<AppDispatch>();
+  const location = useLocation();
   const toggleWishlist = useWishlistToggle();
   const [isClearing, setIsClearing] = useState(false);
   const [clearError, setClearError] = useState<string | null>(null);
+  const [cartError, setCartError] = useState<string | null>(null);
+
+  // Set by completeAuthIntent when the replayed action could not be finished.
+  const flash = (location.state as { flash?: string } | null)?.flash ?? null;
 
   const handleRemove = (product: Product) => {
     toggleWishlist(product);
   };
 
-  const handleAddToCart = (product: Product) => {
-    dispatch(addToCart({ product }));
+  const handleAddAllToCart = async () => {
+    setCartError(null);
+
+    for (const product of wishlistProducts) {
+      try {
+        const cart = await addCartItem({ productId: product.id, quantity: 1 });
+        dispatch(setCart(cart.items));
+      } catch (error) {
+        setCartError(
+          error instanceof Error ? error.message : "Unable to add every item to your cart.",
+        );
+        return;
+      }
+    }
   };
 
   const handleClear = async () => {
@@ -78,7 +95,7 @@ export const WishlistPage = () => {
     );
   }
 
-  const errorMessage = clearError ?? wishlistError;
+  const errorMessage = flash ?? cartError ?? clearError ?? wishlistError;
   const isLoading =
     wishlistStatus === "idle" || wishlistStatus === "loading";
 
@@ -149,7 +166,7 @@ export const WishlistPage = () => {
                   {wishlistProducts.length} {wishlistProducts.length === 1 ? "item" : "items"} in your wishlist
                 </div>
                 <div className="flex gap-3">
-                  <Button variant="outline" fullWidth leftIcon={<ShoppingCart className="h-4 w-4" aria-hidden="true" />} onClick={() => wishlistProducts.forEach(handleAddToCart)}>
+                  <Button variant="outline" fullWidth leftIcon={<ShoppingCart className="h-4 w-4" aria-hidden="true" />} onClick={() => void handleAddAllToCart()}>
                     Add All to Cart
                   </Button>
                   <Button

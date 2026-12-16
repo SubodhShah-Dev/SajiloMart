@@ -16,6 +16,8 @@ export interface ProductResponse {
   rating: number;
   reviewCount: number;
   inStock: boolean;
+  /** Units a shopper can still buy right now (total minus reserved). */
+  stock: number;
 }
 
 export interface PaginatedProducts {
@@ -80,11 +82,26 @@ export async function loadRatingStats(
   return stats;
 }
 
+/**
+ * Units that can still be sold. Checkout reserves stock before payment, so a
+ * reservation is no longer available to other shoppers.
+ */
+export function availableStock(
+  inventory: { totalStock: number; reservedStock: number } | null | undefined,
+): number {
+  if (!inventory) {
+    return 0;
+  }
+
+  return Math.max(0, inventory.totalStock - inventory.reservedStock);
+}
+
 export function serializeProduct(
   product: Product,
   stats: Map<string, RatingStats>,
 ): ProductResponse {
   const productStats = stats.get(product.id);
+  const stock = availableStock(product.inventory);
 
   return {
     id: product.id,
@@ -95,9 +112,8 @@ export function serializeProduct(
     category: product.category,
     rating: productStats?.rating ?? 0,
     reviewCount: productStats?.reviewCount ?? 0,
-    inStock: product.inventory
-      ? product.inventory.totalStock > product.inventory.reservedStock
-      : false,
+    inStock: stock > 0,
+    stock,
   };
 }
 

@@ -1,5 +1,6 @@
+import { useState } from "react";
 import { Heart, ShoppingCart } from "lucide-react";
-import { NavLink } from "react-router-dom";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 
 import { Badge, Button, Card, CardContent } from "../ui";
@@ -8,6 +9,8 @@ import type { AppDispatch } from "../../store";
 import { addToCart } from "../../store/slices/cartSlice";
 import { addCartItem } from "../../services/api";
 import { selectUser } from "../../store/slices/authSlice";
+import { saveAuthIntent } from "../../lib/authIntent";
+import { getStockState } from "../../lib/stock";
 
 const PLACEHOLDER_IMAGE =
   "https://placehold.co/600x600/f3f4f6/6b7280?text=Product";
@@ -27,6 +30,9 @@ export const ProductCard = ({
 }: ProductCardProps) => {
   const dispatch = useDispatch<AppDispatch>();
   const user = useSelector(selectUser);
+  const navigate = useNavigate();
+  const location = useLocation();
+  const stockState = getStockState(product);
   const [toast, setToast] = useState<{ message: string; type: "success" | "error" } | null>(null);
 
   const handleImageError = (event: React.SyntheticEvent<HTMLImageElement>) => {
@@ -36,8 +42,17 @@ export const ProductCard = ({
 
   const handleAddToCart = async () => {
     if (!isAuthenticated || !user) {
-      setToast({ message: "Please sign in to add items to your cart", type: "error" });
-      setTimeout(() => setToast(null), 3000);
+      saveAuthIntent({
+        action: {
+          type: "add-to-cart",
+          productId: product.id,
+          quantity: 1,
+        },
+        redirectTo: "/cart",
+      });
+      navigate("/login", {
+        state: { from: `${location.pathname}${location.search}` },
+      });
       return;
     }
 
@@ -88,27 +103,30 @@ export const ProductCard = ({
                   -{Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)}%
                 </Badge>
               )}
+              {stockState.tone === "out" && (
+                <Badge variant="default" size="sm">
+                  Out of stock
+                </Badge>
+              )}
             </div>
 
-            {isAuthenticated && (
-              <button
-                type="button"
-                onClick={() => onToggleWishlist(product)}
-                className="absolute top-3 right-3 p-2 rounded-full bg-white/90 backdrop-blur-sm shadow-md
-                  transition-all duration-200 hover:scale-110 hover:shadow-lg
-                  focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2
-                  group-hover:opacity-100 opacity-80"
-                aria-label={inWishlist ? `Remove ${product.name} from wishlist` : `Add ${product.name} to wishlist`}
-                aria-pressed={inWishlist}
-              >
-                <Heart
-                  className={`h-5 w-5 transition-colors duration-200 ${
-                    inWishlist ? "fill-accent text-accent" : "text-text-secondary hover:text-accent"
-                  }`}
-                  aria-hidden="true"
-                />
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => onToggleWishlist(product)}
+              className="absolute top-3 right-3 p-2 rounded-full bg-white/90 backdrop-blur-sm shadow-md
+                transition-all duration-200 hover:scale-110 hover:shadow-lg
+                focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2
+                group-hover:opacity-100 opacity-80"
+              aria-label={inWishlist ? `Remove ${product.name} from wishlist` : `Add ${product.name} to wishlist`}
+              aria-pressed={inWishlist}
+            >
+              <Heart
+                className={`h-5 w-5 transition-colors duration-200 ${
+                  inWishlist ? "fill-accent text-accent" : "text-text-secondary hover:text-accent"
+                }`}
+                aria-hidden="true"
+              />
+            </button>
           </div>
 
           <CardContent className="flex-1 flex flex-col p-4">
@@ -144,9 +162,9 @@ export const ProductCard = ({
               className="mt-auto"
               leftIcon={<ShoppingCart className="h-4 w-4" aria-hidden="true" />}
               onClick={handleAddToCart}
-              disabled={!isAuthenticated || !user}
+              disabled={stockState.tone === "out"}
             >
-              {isAuthenticated && user ? "Add to Cart" : "Sign in to Add"}
+              {stockState.tone === "out" ? "Out of stock" : "Add to Cart"}
             </Button>
           </CardContent>
         </Card>
@@ -174,5 +192,3 @@ export const ProductCard = ({
     </>
   );
 };
-
-import { useState } from "react";

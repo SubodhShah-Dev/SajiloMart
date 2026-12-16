@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 
 import type { Product } from "../services/api";
 import type { AppDispatch, RootState } from "../store";
+import { saveAuthIntent } from "../lib/authIntent";
 import {
   selectWishlistItems,
   toggleWishlist,
@@ -23,6 +24,10 @@ export function useWishlistToggle(): (product: Product) => void {
   return useCallback(
     (product: Product) => {
       if (!isAuthenticated) {
+        saveAuthIntent({
+          action: { type: "wishlist-add", productId: product.id },
+          redirectTo: "/wishlist",
+        });
         navigate("/login", {
           state: { from: `${location.pathname}${location.search}` },
         });

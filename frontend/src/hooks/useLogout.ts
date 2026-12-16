@@ -7,6 +7,7 @@ import type { AppDispatch } from "../store";
 import { clearAuth } from "../store/slices/authSlice";
 import { clearCart } from "../store/slices/cartSlice";
 import { clearWishlist } from "../store/slices/wishlistSlice";
+import { clearAuthIntent } from "../lib/authIntent";
 
 export function useLogout(): () => Promise<void> {
   const dispatch = useDispatch<AppDispatch>();
@@ -21,6 +22,7 @@ export function useLogout(): () => Promise<void> {
       dispatch(clearAuth());
       dispatch(clearCart());
       dispatch(clearWishlist());
+      clearAuthIntent();
       navigate("/", { replace: true });
     }
   }, [dispatch, navigate]);
