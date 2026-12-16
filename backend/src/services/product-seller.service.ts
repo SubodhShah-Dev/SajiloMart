@@ -25,6 +25,7 @@ interface VendorProductResponse {
   rating: number;
   reviewCount: number;
   inStock: boolean;
+  stock: number;
   totalStock: number;
   reservedStock: number;
   status: "active" | "removed";

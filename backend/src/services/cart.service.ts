@@ -5,6 +5,7 @@ import { CartItem } from "../entities/CartItem.js";
 import { Product } from "../entities/Product.js";
 import { Inventory } from "../entities/Inventory.js";
 import { AppError } from "../errors/AppError.js";
+import { availableStock } from "./product.service.js";
 
 const cartRepository = AppDataSource.getRepository(Cart);
 
@@ -25,6 +26,8 @@ export interface CartItemResponse {
     isFlashDeal: boolean;
     flashDealEndTime: Date | null;
     badge: string | null;
+    /** Units that can still be bought right now. */
+    stock: number;
   };
 }
 
@@ -36,6 +39,8 @@ export interface CartResponse {
 }
 
 function toCartItemResponse(item: CartItem): CartItemResponse {
+  const stock = availableStock(item.product.inventory);
+
   return {
     id: item.id,
     productId: item.productId,
@@ -53,6 +58,7 @@ function toCartItemResponse(item: CartItem): CartItemResponse {
       isFlashDeal: false,
       flashDealEndTime: null,
       badge: null,
+      stock,
     },
   };
 }
@@ -77,7 +83,7 @@ function toCartResponse(cart: Cart): CartResponse {
 async function getOrCreateCart(manager: EntityManager, userId: string): Promise<Cart> {
   let cart = await manager.findOne(Cart, {
     where: { userId, isRemoved: false },
-    relations: { items: { product: true } },
+    relations: { items: { product: { inventory: true } } },
   });
 
   if (!cart) {
@@ -85,12 +91,12 @@ async function getOrCreateCart(manager: EntityManager, userId: string): Promise<
     await manager.save(cart);
     cart = await manager.findOne(Cart, {
       where: { id: cart.id },
-      relations: { items: { product: true } },
+      relations: { items: { product: { inventory: true } } },
     }) as Cart;
   } else if (!cart.items) {
     cart.items = await manager.find(CartItem, {
       where: { cartId: cart.id, isRemoved: false },
-      relations: { product: true },
+      relations: { product: { inventory: true } },
     });
   }
 
@@ -101,13 +107,13 @@ async function getProductStock(manager: EntityManager, productId: string): Promi
   const inventory = await manager.findOne(Inventory, {
     where: { productId, isRemoved: false },
   });
-  return inventory?.totalStock ?? 0;
+  return availableStock(inventory);
 }
 
 export async function getCart(userId: string): Promise<CartResponse> {
   const cart = await cartRepository.findOne({
     where: { userId, isRemoved: false },
-    relations: { items: { product: true } },
+    relations: { items: { product: { inventory: true } } },
   });
 
   if (!cart) {
@@ -165,7 +171,7 @@ export async function addItem(userId: string, productId: string, quantity: numbe
 
     const updatedCart = await manager.findOne(Cart, {
       where: { id: cart.id },
-      relations: { items: { product: true } },
+      relations: { items: { product: { inventory: true } } },
     });
 
     return toCartResponse(updatedCart as Cart);
@@ -202,7 +208,7 @@ export async function updateQty(userId: string, productId: string, quantity: num
 
     const updatedCart = await manager.findOne(Cart, {
       where: { id: cart.id },
-      relations: { items: { product: true } },
+      relations: { items: { product: { inventory: true } } },
     });
 
     return toCartResponse(updatedCart as Cart);
@@ -213,7 +219,7 @@ export async function removeItem(userId: string, productId: string): Promise<Car
   return AppDataSource.transaction(async (manager) => {
     const cart = await manager.findOne(Cart, {
       where: { userId, isRemoved: false },
-      relations: { items: { product: true } },
+      relations: { items: { product: { inventory: true } } },
     });
 
     if (!cart) {
@@ -234,7 +240,7 @@ export async function removeItem(userId: string, productId: string): Promise<Car
 
     const updatedCart = await manager.findOne(Cart, {
       where: { id: cart.id },
-      relations: { items: { product: true } },
+      relations: { items: { product: { inventory: true } } },
     });
 
     return toCartResponse(updatedCart as Cart);
@@ -328,7 +334,7 @@ export async function mergeCarts(anonymousItems: AnonymousCartItem[], userId: st
 
     const updatedCart = await manager.findOne(Cart, {
       where: { id: cart.id },
-      relations: { items: { product: true } },
+      relations: { items: { product: { inventory: true } } },
     });
 
     return toCartResponse(updatedCart as Cart);

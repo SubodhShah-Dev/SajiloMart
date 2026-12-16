@@ -19,6 +19,9 @@ export interface Product {
   isFlashDeal?: boolean;
   flashDealEndTime?: string;
   badge?: "new" | "bestseller" | "limited" | "sale";
+  inStock: boolean;
+  /** Units that can still be bought right now (total stock minus reserved). */
+  stock: number;
 }
 
 export interface ProductsResponse {

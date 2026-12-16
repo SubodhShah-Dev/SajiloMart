@@ -10,6 +10,7 @@ import { addToCart } from "../../store/slices/cartSlice";
 import { addCartItem } from "../../services/api";
 import { selectUser } from "../../store/slices/authSlice";
 import { saveAuthIntent } from "../../lib/authIntent";
+import { getStockState } from "../../lib/stock";
 
 const PLACEHOLDER_IMAGE =
   "https://placehold.co/600x600/f3f4f6/6b7280?text=Product";
@@ -31,6 +32,7 @@ export const ProductCard = ({
   const user = useSelector(selectUser);
   const navigate = useNavigate();
   const location = useLocation();
+  const stockState = getStockState(product);
   const [toast, setToast] = useState<{ message: string; type: "success" | "error" } | null>(null);
 
   const handleImageError = (event: React.SyntheticEvent<HTMLImageElement>) => {
@@ -101,6 +103,11 @@ export const ProductCard = ({
                   -{Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)}%
                 </Badge>
               )}
+              {stockState.tone === "out" && (
+                <Badge variant="default" size="sm">
+                  Out of stock
+                </Badge>
+              )}
             </div>
 
             <button
@@ -155,8 +162,9 @@ export const ProductCard = ({
               className="mt-auto"
               leftIcon={<ShoppingCart className="h-4 w-4" aria-hidden="true" />}
               onClick={handleAddToCart}
+              disabled={stockState.tone === "out"}
             >
-              Add to Cart
+              {stockState.tone === "out" ? "Out of stock" : "Add to Cart"}
             </Button>
           </CardContent>
         </Card>

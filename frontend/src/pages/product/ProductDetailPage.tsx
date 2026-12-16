@@ -12,6 +12,11 @@ import { useWishlistToggle } from "../../hooks/useWishlistToggle";
 import { addToCart } from "../../store/slices/cartSlice";
 import { addCartItem } from "../../services/api";
 import { saveAuthIntent } from "../../lib/authIntent";
+import {
+  getStockState,
+  stockToneDotClass,
+  stockToneTextClass,
+} from "../../lib/stock";
 
 const PLACEHOLDER_IMAGE =
   "https://placehold.co/600x600/f3f4f6/6b7280?text=Product";
@@ -33,33 +38,66 @@ export const ProductDetailPage = () => {
   const toggleWishlist = useWishlistToggle();
 
   useEffect(() => {
+    if (!id) {
+      return;
+    }
+
     let cancelled = false;
 
-    const loadProduct = async () => {
-      setLoading(true);
-      setError(null);
+    const loadProduct = async (silent: boolean) => {
+      if (!silent) {
+        setLoading(true);
+        setError(null);
+      }
+
       try {
-        const productData = await getProductById(id ?? "");
-        if (!cancelled) {
-          setProduct(productData);
+        const productData = await getProductById(id);
+
+        if (cancelled) {
+          return;
         }
+
+        setProduct(productData);
+        setError(null);
+        // Stock can drop while the page is open; never leave a quantity above
+        // what can actually be bought.
+        setQuantity((current) =>
+          Math.min(current, getStockState(productData).maxQuantity),
+        );
       } catch (err) {
-        if (!cancelled) {
-          setError(err instanceof Error ? err.message : "Failed to load product");
+        if (cancelled || silent) {
+          // A failed background refresh keeps the last known-good product.
+          return;
         }
+
+        setError(err instanceof Error ? err.message : "Failed to load product");
       } finally {
-        if (!cancelled) {
+        if (!cancelled && !silent) {
           setLoading(false);
         }
       }
     };
 
-    if (id) {
-      loadProduct();
-    }
+    void loadProduct(false);
+
+    const refreshIfVisible = () => {
+      if (document.visibilityState === "visible") {
+        void loadProduct(true);
+      }
+    };
+
+    // Orders, cancellations and seller edits change stock server-side. Keep
+    // the detail page current without a manual reload.
+    const pollId = window.setInterval(refreshIfVisible, 30_000);
+
+    window.addEventListener("focus", refreshIfVisible);
+    document.addEventListener("visibilitychange", refreshIfVisible);
 
     return () => {
       cancelled = true;
+      window.clearInterval(pollId);
+      window.removeEventListener("focus", refreshIfVisible);
+      document.removeEventListener("visibilitychange", refreshIfVisible);
     };
   }, [id]);
 
@@ -124,6 +162,7 @@ export const ProductDetailPage = () => {
   }
 
   const relatedProducts: Product[] = [];
+  const stockState = getStockState(product);
 
   return (
     <>
@@ -187,11 +226,21 @@ export const ProductDetailPage = () => {
                 </div>
               </div>
 
-              <div className="flex items-baseline gap-3 mb-6">
+              <div className="flex items-baseline gap-3 mb-4">
                 <span className="text-3xl font-bold text-text-primary">${product.price.toFixed(2)}</span>
                 {product.originalPrice && (
                   <span className="text-xl text-text-muted line-through">${product.originalPrice.toFixed(2)}</span>
                 )}
+              </div>
+
+              <div className="flex items-center gap-2 mb-6 text-sm" role="status" aria-live="polite">
+                <span
+                  className={`h-2.5 w-2.5 rounded-full ${stockToneDotClass[stockState.tone]}`}
+                  aria-hidden="true"
+                />
+                <span className={`font-medium ${stockToneTextClass[stockState.tone]}`}>
+                  {stockState.label}
+                </span>
               </div>
 
               <p className="text-text-secondary mb-8 leading-relaxed">{product.description}</p>
@@ -205,14 +254,19 @@ export const ProductDetailPage = () => {
                       type="number"
                       value={quantity}
                       min={1}
-                      max={99}
+                      max={Math.min(99, Math.max(1, stockState.maxQuantity))}
                       size="md"
                       className="w-24 text-center pr-10"
+                      disabled={stockState.tone === "out"}
                       onChange={(event) => {
                         const next = Number(event.target.value);
+                        const maxQuantity = Math.min(
+                          99,
+                          Math.max(1, stockState.maxQuantity),
+                        );
                         setQuantity(
                           Number.isFinite(next)
-                            ? Math.min(99, Math.max(1, Math.floor(next)))
+                            ? Math.min(maxQuantity, Math.max(1, Math.floor(next)))
                             : 1,
                         );
                       }}
@@ -228,8 +282,9 @@ export const ProductDetailPage = () => {
                   fullWidth={true}
                   leftIcon={<ShoppingCart className="h-5 w-5" aria-hidden="true" />}
                   onClick={handleAddToCart}
+                  disabled={stockState.tone === "out"}
                 >
-                  Add to Cart
+                  {stockState.tone === "out" ? "Out of stock" : "Add to Cart"}
                 </Button>
                 <button
                   type="button"
