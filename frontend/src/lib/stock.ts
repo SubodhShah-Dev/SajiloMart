@@ -18,8 +18,17 @@ export interface StockState {
  * Shared stock wording for cards and the product detail page. `stock` is
  * already the available amount (total minus reserved) from the API.
  */
-export function getStockState(product: Pick<Product, "stock">): StockState {
-  const available = Math.max(0, Math.floor(product.stock));
+export function getStockState(
+  product: Pick<Product, "stock"> & { inStock?: boolean },
+): StockState {
+  // A response from an older API build has no numeric stock; fall back to the
+  // availability flag instead of rendering "NaN available".
+  const stock = Number.isFinite(product.stock)
+    ? product.stock
+    : product.inStock
+      ? 1
+      : 0;
+  const available = Math.max(0, Math.floor(stock));
 
   if (available === 0) {
     return {
