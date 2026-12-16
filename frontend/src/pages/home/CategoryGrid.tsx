@@ -5,11 +5,13 @@ import { Card } from "../../components/ui";
 interface CategoryGridProps {
   categories?: Category[];
   maxItems?: number;
+  counts?: Record<string, number> | null;
 }
 
 export const CategoryGrid = ({
   categories = [],
   maxItems = 8,
+  counts,
 }: CategoryGridProps) => {
   const displayCategories = categories.slice(0, maxItems);
 
@@ -36,7 +38,7 @@ export const CategoryGrid = ({
             <article key={category.id} role="listitem">
               <NavLink
                 to={`/browse?category=${encodeURIComponent(category.id)}`}
-                className="group block"
+                className="group block h-full"
               >
                 <Card
                   variant="outlined"
@@ -55,11 +57,13 @@ export const CategoryGrid = ({
                     <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" aria-hidden="true" />
                   </div>
                   <div className="flex-1 flex flex-col">
-                    <h3 className="font-semibold text-text-primary group-hover:text-primary transition-colors truncate">
+                    <h3 className="font-semibold text-text-primary group-hover:text-primary transition-colors line-clamp-2">
                       {category.name}
                     </h3>
                     <p className="mt-1 text-sm text-text-muted">
-                      {category.productCount.toLocaleString()} products
+                      {counts?.[category.id] !== undefined
+                        ? `${counts[category.id].toLocaleString()} products`
+                        : "\u00A0"}
                     </p>
                   </div>
                 </Card>

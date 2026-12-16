@@ -141,7 +141,9 @@ export const StorePage = () => {
                         className="h-4 w-4 rounded border-border text-primary focus:ring-primary"
                       />
                       <span className="text-sm text-text-secondary">{category.name}</span>
-                      <span className="ml-auto text-xs text-text-muted">({category.productCount})</span>
+                      {category.productCount !== undefined && (
+                        <span className="ml-auto text-xs text-text-muted">({category.productCount})</span>
+                      )}
                     </label>
                   ))}
                 </div>

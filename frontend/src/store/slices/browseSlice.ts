@@ -66,9 +66,18 @@ const browseSlice = createSlice({
     clearFilters: (state) => {
       state.filters = initialFilters;
     },
-    setFilteredProducts: (state, action: PayloadAction<Product[]>) => {
-      state.filteredProducts = action.payload;
-      state.resultsCount = action.payload.length;
+    setFilteredProducts: (
+      state,
+      action: PayloadAction<{
+        products: Product[];
+        total: number;
+        append?: boolean;
+      }>,
+    ) => {
+      state.filteredProducts = action.payload.append
+        ? [...state.filteredProducts, ...action.payload.products]
+        : action.payload.products;
+      state.resultsCount = action.payload.total;
     },
   },
 });

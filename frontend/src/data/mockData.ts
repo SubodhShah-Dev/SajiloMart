@@ -28,7 +28,7 @@ export interface Category {
   slug: string;
   icon: string;
   image: string;
-  productCount: number;
+  productCount?: number;
 }
 
 export interface Banner {
@@ -48,7 +48,6 @@ export const mockCategories: Category[] = [
     slug: "electronics",
     icon: "📱",
     image: "https://images.unsplash.com/photo-1498049794561-7780e7231661?w=400&h=400&fit=crop",
-    productCount: 245,
   },
   {
     id: "fashion",
@@ -56,7 +55,6 @@ export const mockCategories: Category[] = [
     slug: "fashion",
     icon: "👗",
     image: "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=400&h=400&fit=crop",
-    productCount: 512,
   },
   {
     id: "home",
@@ -64,7 +62,6 @@ export const mockCategories: Category[] = [
     slug: "home-kitchen",
     icon: "🏠",
     image: "https://images.unsplash.com/photo-1586023492125-27b2c045efd7?w=400&h=400&fit=crop",
-    productCount: 328,
   },
   {
     id: "beauty",
@@ -72,7 +69,6 @@ export const mockCategories: Category[] = [
     slug: "beauty",
     icon: "💄",
     image: "https://images.unsplash.com/photo-1596462502278-27bfdc403348?w=400&h=400&fit=crop",
-    productCount: 189,
   },
   {
     id: "sports",
@@ -80,7 +76,6 @@ export const mockCategories: Category[] = [
     slug: "sports",
     icon: "⚽",
     image: "https://images.unsplash.com/photo-1517649763962-0c623066013b?w=400&h=400&fit=crop",
-    productCount: 156,
   },
   {
     id: "books",
@@ -88,7 +83,6 @@ export const mockCategories: Category[] = [
     slug: "books",
     icon: "📚",
     image: "https://images.unsplash.com/photo-1495446815901-a7297e633e8d?w=400&h=400&fit=crop",
-    productCount: 423,
   },
   {
     id: "toys",
@@ -96,7 +90,6 @@ export const mockCategories: Category[] = [
     slug: "toys-games",
     icon: "🧸",
     image: "https://images.unsplash.com/photo-1558060370-d644479cb6f7?w=400&h=400&fit=crop",
-    productCount: 267,
   },
   {
     id: "automotive",
@@ -104,7 +97,6 @@ export const mockCategories: Category[] = [
     slug: "automotive",
     icon: "🚗",
     image: "https://images.unsplash.com/photo-1503376780353-7e6692767b70?w=400&h=400&fit=crop",
-    productCount: 98,
   },
 ];
 

@@ -31,6 +31,7 @@ export interface ProductsResponse {
 
 export interface ProductFilters {
   category?: string;
+  categories?: string[];
   search?: string;
   priceMin?: number;
   priceMax?: number;
@@ -39,6 +40,11 @@ export interface ProductFilters {
   sort?: "price_asc" | "price_desc" | "rating" | "newest" | "bestselling";
   page?: number;
   limit?: number;
+}
+
+export interface CategoryCount {
+  category: string;
+  count: number;
 }
 
 export type AuthUserRole = "CUSTOMER" | "VENDOR" | "ADMIN";
@@ -164,6 +170,9 @@ export async function getProducts(
   if (filters.category) {
     params.set("category", filters.category);
   }
+  if (filters.categories && filters.categories.length > 0) {
+    params.set("categories", filters.categories.join(","));
+  }
   if (filters.search) {
     params.set("search", filters.search);
   }
@@ -192,6 +201,17 @@ export async function getProducts(
   return apiRequest<ProductsResponse>(`/api/products?${params.toString()}`, {
     signal,
   });
+}
+
+export async function getCategoryCounts(
+  signal?: AbortSignal,
+): Promise<CategoryCount[]> {
+  const data = await apiRequest<{ categories: CategoryCount[] }>(
+    "/api/products/categories",
+    { signal },
+  );
+
+  return data.categories;
 }
 
 export async function getProductById(
