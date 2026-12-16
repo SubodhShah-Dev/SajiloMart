@@ -1,4 +1,4 @@
-import { useParams, NavLink } from "react-router-dom";
+import { useParams, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useState, useEffect } from "react";
 import { Heart, ShoppingCart, Star, Truck, RotateCcw, Shield } from "lucide-react";
 import { Button, Badge, Input } from "../../components/ui";
@@ -11,6 +11,7 @@ import { selectWishlistIds } from "../../store/slices/wishlistSlice";
 import { useWishlistToggle } from "../../hooks/useWishlistToggle";
 import { addToCart } from "../../store/slices/cartSlice";
 import { addCartItem } from "../../services/api";
+import { saveAuthIntent } from "../../lib/authIntent";
 
 const PLACEHOLDER_IMAGE =
   "https://placehold.co/600x600/f3f4f6/6b7280?text=Product";
@@ -27,6 +28,8 @@ export const ProductDetailPage = () => {
   const user = useSelector(selectUser);
   const wishlistIds = useSelector((state: RootState) => selectWishlistIds(state));
   const dispatch = useDispatch<AppDispatch>();
+  const navigate = useNavigate();
+  const location = useLocation();
   const toggleWishlist = useWishlistToggle();
 
   useEffect(() => {
@@ -63,9 +66,22 @@ export const ProductDetailPage = () => {
   const inWishlist = id ? wishlistIds.includes(id) : false;
 
   const handleAddToCart = async () => {
-    if (!isAuthenticated || !user || !product) {
-      setToast({ message: "Please sign in to add items to your cart", type: "error" });
-      setTimeout(() => setToast(null), 3000);
+    if (!product) {
+      return;
+    }
+
+    if (!isAuthenticated || !user) {
+      saveAuthIntent({
+        action: {
+          type: "add-to-cart",
+          productId: product.id,
+          quantity,
+        },
+        redirectTo: "/cart",
+      });
+      navigate("/login", {
+        state: { from: `${location.pathname}${location.search}` },
+      });
       return;
     }
 
@@ -212,22 +228,19 @@ export const ProductDetailPage = () => {
                   fullWidth={true}
                   leftIcon={<ShoppingCart className="h-5 w-5" aria-hidden="true" />}
                   onClick={handleAddToCart}
-                  disabled={!isAuthenticated || !user}
                 >
-                  {isAuthenticated && user ? "Add to Cart" : "Sign in to Add"}
+                  Add to Cart
                 </Button>
-                {isAuthenticated && (
-                  <button
-                    type="button"
-                    onClick={() => toggleWishlist(product)}
-                    className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-lg border-2 border-border text-text-secondary hover:bg-surface-hover hover:border-text-muted hover:text-accent transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
-                    aria-label={inWishlist ? `Remove ${product.name} from wishlist` : `Add ${product.name} to wishlist`}
-                    aria-pressed={inWishlist}
-                  >
-                    <Heart className={`h-5 w-5 transition-colors duration-200 ${inWishlist ? "fill-accent text-accent" : ""}`} aria-hidden="true" />
-                    <span>{inWishlist ? "Saved" : "Save"}</span>
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => toggleWishlist(product)}
+                  className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-lg border-2 border-border text-text-secondary hover:bg-surface-hover hover:border-text-muted hover:text-accent transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                  aria-label={inWishlist ? `Remove ${product.name} from wishlist` : `Add ${product.name} to wishlist`}
+                  aria-pressed={inWishlist}
+                >
+                  <Heart className={`h-5 w-5 transition-colors duration-200 ${inWishlist ? "fill-accent text-accent" : ""}`} aria-hidden="true" />
+                  <span>{inWishlist ? "Saved" : "Save"}</span>
+                </button>
               </div>
 
               <div className="grid gap-4 sm:grid-cols-3 mb-8">
@@ -269,7 +282,7 @@ export const ProductDetailPage = () => {
       {toast && (
         <div
           role="alert"
-          className={`fixed bottom-4 right-4 z-50 flex items-start gap-3 rounded-lg border p-3 text-sm $
+          className={`fixed bottom-4 right-4 z-50 flex items-start gap-3 rounded-lg border p-3 text-sm ${
             toast.type === "success"
               ? "border-primary/30 bg-primary/5 text-primary"
               : "border-accent/30 bg-accent/5 text-accent"

@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { AlertCircle } from "lucide-react";
 import { useDispatch, useSelector } from "react-redux";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
@@ -6,6 +6,7 @@ import { LoginForm } from "../../components/auth/LoginForm";
 import { RegisterForm } from "../../components/auth/RegisterForm";
 import type { RootState, AppDispatch } from "../../store";
 import { setAuthMode, setPendingRedirect } from "../../store/slices/authSlice";
+import { readAuthIntent, saveAuthIntent } from "../../lib/authIntent";
 
 export const AuthPage = () => {
   const dispatch = useDispatch<AppDispatch>();
@@ -29,8 +30,13 @@ export const AuthPage = () => {
     google_oauth_failed: "Google sign-in failed. Please try again.",
   };
 
+  // Only bounce users who were already signed in when they opened this page.
+  // A login submitted from the forms navigates itself (and replays any pending
+  // cart/wishlist action) after the credentials are stored.
+  const wasAuthenticatedOnMount = useRef(isAuthenticated);
+
   useEffect(() => {
-    if (isAuthenticated) {
+    if (wasAuthenticatedOnMount.current && isAuthenticated) {
       const from = (location.state as { from?: string })?.from || "/";
       navigate(from, { replace: true });
     }
@@ -41,6 +47,20 @@ export const AuthPage = () => {
   };
 
   const from = (location.state as { from?: string })?.from || "/";
+
+  // Keep the destination in the intent store so a protected-page redirect
+  // still lands correctly after the Google OAuth round-trip, which returns to
+  // the home page and loses react-router state.
+  useEffect(() => {
+    const existing = readAuthIntent();
+
+    if (from !== "/" || existing?.action) {
+      saveAuthIntent({
+        action: existing?.action ?? null,
+        redirectTo: existing?.redirectTo ?? from,
+      });
+    }
+  }, [from]);
 
   useEffect(() => {
     dispatch(setPendingRedirect(from));

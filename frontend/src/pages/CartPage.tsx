@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { NavLink, useNavigate } from "react-router-dom";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { Trash2, Plus, Minus, ArrowLeft, CreditCard } from "lucide-react";
 import { Button, Card, CardContent, CardHeader, CardTitle, Badge, Input } from "../components/ui";
 import type { CartItem } from "../store/slices/cartSlice";
@@ -14,7 +14,11 @@ export const CartPage = () => {
   const isAuthenticated = useSelector(selectIsAuthenticated);
   const dispatch = useDispatch<AppDispatch>();
   const navigate = useNavigate();
+  const location = useLocation();
   const [loading, setLoading] = useState(true);
+
+  // Set by completeAuthIntent when the replayed action could not be finished.
+  const flash = (location.state as { flash?: string } | null)?.flash ?? null;
 
   // The backend has no tax or shipping policy yet, so the cart must show the
   // same amount the order will actually be charged.
@@ -149,7 +153,7 @@ export const CartPage = () => {
           </div>
           <h1 className="text-3xl font-bold text-text-primary mb-4">Sign In to View Cart</h1>
           <p className="text-lg text-text-secondary mb-8">You need to be signed in to view and manage your cart.</p>
-          <NavLink to="/auth" className="inline-flex items-center gap-2">
+          <NavLink to="/login" state={{ from: "/cart" }} className="inline-flex items-center gap-2">
             <Button variant="primary" size="lg">
               Sign In
             </Button>
@@ -163,6 +167,14 @@ export const CartPage = () => {
     return (
       <div className="min-h-screen bg-background py-16 px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-2xl text-center">
+          {flash && (
+            <div
+              role="alert"
+              className="mb-6 rounded-lg border border-accent/30 bg-accent/5 p-3 text-sm text-accent text-left"
+            >
+              {flash}
+            </div>
+          )}
           <div className="mx-auto mb-8 w-20 h-20 rounded-full bg-surface flex items-center justify-center">
             <svg className="h-10 w-10 text-text-muted" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
@@ -184,6 +196,15 @@ export const CartPage = () => {
     <div className="min-h-screen bg-background py-8 px-4 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-screen-2xl">
         <h1 className="text-3xl font-bold text-text-primary mb-8">Shopping Cart</h1>
+
+        {flash && (
+          <div
+            role="alert"
+            className="mb-6 rounded-lg border border-accent/30 bg-accent/5 p-3 text-sm text-accent"
+          >
+            {flash}
+          </div>
+        )}
 
         <div className="grid gap-8 lg:grid-cols-3">
           <div className="lg:col-span-2">

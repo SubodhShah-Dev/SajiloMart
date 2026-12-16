@@ -12,8 +12,10 @@ import {
   Shield,
 } from "lucide-react";
 import { Button } from "../ui";
-import { useSelector } from "react-redux";
-import type { RootState } from "../../store";
+import { useDispatch, useSelector } from "react-redux";
+import type { AppDispatch, RootState } from "../../store";
+import { setPendingRedirect } from "../../store/slices/authSlice";
+import { clearAuthIntent } from "../../lib/authIntent";
 
 interface MenuItem {
   label: string;
@@ -58,6 +60,7 @@ export const UserMenu = ({
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const location = useLocation();
+  const dispatch = useDispatch<AppDispatch>();
   const userRole = useSelector((state: RootState) => state.auth.user?.role ?? null);
 
   useEffect(() => {
@@ -190,7 +193,15 @@ export const UserMenu = ({
                       to={item.to as string}
                       end
                       role="menuitem"
-                      onClick={() => setIsOpen(false)}
+                      onClick={() => {
+                        // A deliberate sign-in from the account menu should not
+                        // replay an older, abandoned cart/wishlist action.
+                        if (!isAuthenticated) {
+                          clearAuthIntent();
+                          dispatch(setPendingRedirect(null));
+                        }
+                        setIsOpen(false);
+                      }}
                       className={({ isActive }) => `
                         flex items-center gap-3 px-4 py-2.5 text-sm
                         ${
