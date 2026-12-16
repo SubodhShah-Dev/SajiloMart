@@ -26,6 +26,11 @@ export interface PaginatedProducts {
   totalPages: number;
 }
 
+export interface CategoryCount {
+  category: string;
+  count: number;
+}
+
 interface RatingStats {
   rating: number;
   reviewCount: number;
@@ -99,7 +104,7 @@ export function serializeProduct(
 export async function getProducts(
   filters: ProductQueryInput,
 ): Promise<PaginatedProducts> {
-  const { category, search, priceMin, priceMax, minRating, inStockOnly, sort } =
+  const { category, categories, search, priceMin, priceMax, minRating, inStockOnly, sort } =
     filters;
   const { page, limit } = filters;
 
@@ -111,7 +116,16 @@ export async function getProducts(
     .andWhere("store.isRemoved = :storeRemoved", { storeRemoved: false })
     .andWhere("store.status = :storeStatus", { storeStatus: "APPROVED" });
 
-  if (category) {
+  const selectedCategories = (categories ?? "")
+    .split(",")
+    .map((value) => value.trim())
+    .filter((value) => value.length > 0);
+
+  if (selectedCategories.length > 0) {
+    queryBuilder.andWhere("product.category IN (:...selectedCategories)", {
+      selectedCategories,
+    });
+  } else if (category) {
     queryBuilder.andWhere("product.category = :category", { category });
   }
 
@@ -198,4 +212,26 @@ export async function getProductById(
   const stats = await loadRatingStats([product.id]);
 
   return serializeProduct(product, stats);
+}
+
+/**
+ * Counts active products per category using the same visibility rules as the
+ * product list, so category cards, filter badges and pagination totals agree.
+ */
+export async function getCategoryCounts(): Promise<CategoryCount[]> {
+  const rows = await productRepository
+    .createQueryBuilder("product")
+    .leftJoin("product.store", "store")
+    .select("product.category", "category")
+    .addSelect("COUNT(product.id)", "count")
+    .where("product.isRemoved = :isRemoved", { isRemoved: false })
+    .andWhere("store.isRemoved = :storeRemoved", { storeRemoved: false })
+    .andWhere("store.status = :storeStatus", { storeStatus: "APPROVED" })
+    .groupBy("product.category")
+    .getRawMany<{ category: string; count: string | number }>();
+
+  return rows.map((row) => ({
+    category: row.category,
+    count: Number(row.count),
+  }));
 }
