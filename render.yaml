@@ -4,7 +4,7 @@ services:
     runtime: node
     plan: free
     region: singapore
-    branch: step/07-deployment
+    branch: main
     buildCommand: npm ci --include=dev && npm run build
     startCommand: npm run start:backend
     healthCheckPath: /api/health
