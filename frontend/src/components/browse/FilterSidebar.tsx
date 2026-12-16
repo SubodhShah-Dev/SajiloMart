@@ -12,6 +12,7 @@ interface FilterSidebarProps {
   onSetInStockOnly: (value: boolean) => void;
   onSetSort: (sort: BrowseFilters["sort"]) => void;
   isMobile?: boolean;
+  categoryCounts?: Record<string, number> | null;
 }
 
 const priceRange = { min: 0, max: 500 };
@@ -39,6 +40,7 @@ export const FilterSidebar = ({
   onSetInStockOnly,
   onSetSort,
   isMobile = false,
+  categoryCounts,
 }: FilterSidebarProps) => {
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({
     categories: true,
@@ -87,22 +89,26 @@ export const FilterSidebar = ({
           {expandedSections.categories && (
             <div className="space-y-2 max-h-60 overflow-y-auto pr-2">
               {mockCategories.map((category) => {
-                const isSelected = filters.categories.includes(category.slug);
+                const isSelected = filters.categories.includes(category.id);
+                const count = categoryCounts?.[category.id];
+
                 return (
                   <label
-                    key={category.slug}
+                    key={category.id}
                     className="flex items-center gap-3 cursor-pointer p-2 rounded-lg hover:bg-surface-hover transition-colors"
                   >
                     <input
                       type="checkbox"
                       checked={isSelected}
-                      onChange={() => onToggleCategory(category.slug)}
+                      onChange={() => onToggleCategory(category.id)}
                       className="h-4 w-4 rounded border-border text-primary focus-visible:ring-primary"
                     />
                     <span className="flex-1 text-sm text-text-secondary truncate">{category.name}</span>
-                    <Badge variant="outline" size="sm" className="shrink-0">
-                      {category.productCount}
-                    </Badge>
+                    {count !== undefined && (
+                      <Badge variant="outline" size="sm" className="shrink-0">
+                        {count.toLocaleString()}
+                      </Badge>
+                    )}
                   </label>
                 );
               })}

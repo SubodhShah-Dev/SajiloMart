@@ -13,6 +13,7 @@ interface FilterDrawerProps {
   onSetMinRating: (rating: number | null) => void;
   onSetInStockOnly: (value: boolean) => void;
   onSetSort: (sort: BrowseFilters["sort"]) => void;
+  categoryCounts?: Record<string, number> | null;
 }
 
 export const FilterDrawer = ({
@@ -24,6 +25,7 @@ export const FilterDrawer = ({
   onSetMinRating,
   onSetInStockOnly,
   onSetSort,
+  categoryCounts,
 }: FilterDrawerProps) => {
   useEffect(() => {
     const handleEscape = (e: KeyboardEvent) => {
@@ -69,6 +71,7 @@ export const FilterDrawer = ({
             onSetInStockOnly={onSetInStockOnly}
             onSetSort={onSetSort}
             isMobile={true}
+            categoryCounts={categoryCounts}
           />
         </div>
         <div className="p-4 border-t border-border bg-surface/50">

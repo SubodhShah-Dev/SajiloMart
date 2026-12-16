@@ -11,11 +11,13 @@ import { NewsletterSignup } from "./home/NewsletterSignup";
 import { Footer } from "./home/Footer";
 import { mockBanners, mockCategories, mockPromoBanners } from "../data/mockData";
 import { getProducts, type Product } from "../services/api.js";
+import { useCategoryCounts } from "../hooks/useCategoryCounts";
 
 const Home = () => {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const categoryCounts = useCategoryCounts();
 
   useEffect(() => {
     let cancelled = false;
@@ -125,7 +127,7 @@ const Home = () => {
         </div>
       </section>
 
-      <CategoryGrid categories={mockCategories} maxItems={8} />
+      <CategoryGrid categories={mockCategories} maxItems={8} counts={categoryCounts} />
 
       <ProductGrid
         products={products.slice(0, 8)}

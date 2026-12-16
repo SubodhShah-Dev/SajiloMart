@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import { X, SlidersHorizontal, Package, Filter } from "lucide-react";
@@ -7,6 +7,8 @@ import { ProductGrid } from "../../pages/home/ProductGrid";
 import { FilterSidebar } from "../../components/browse/FilterSidebar";
 import { FilterDrawer } from "../../components/browse/FilterDrawer";
 import { SortDropdown } from "../../components/browse/SortDropdown";
+import { mockCategories } from "../../data/mockData";
+import { useCategoryCounts } from "../../hooks/useCategoryCounts";
 import { useDispatch, useSelector } from "react-redux";
 import type { AppDispatch } from "../../store";
 import {
@@ -25,9 +27,15 @@ import {
 import { getProducts, type ProductFilters } from "../../services/api.js";
 import type { BrowseFilters } from "../../store/slices/browseSlice";
 
+const PAGE_SIZE = 24;
+
 export const BrowsePage = () => {
   const [isFilterDrawerOpen, setIsFilterDrawerOpen] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
+  const requestRef = useRef(0);
   const [searchParams] = useSearchParams();
   const searchTerm = searchParams.get("search")?.trim() ?? "";
   const urlCategory = searchParams.get("category");
@@ -36,6 +44,7 @@ export const BrowsePage = () => {
   const filters = useSelector(selectBrowseFilters);
   const filteredProducts = useSelector(selectFilteredProducts);
   const resultsCount = useSelector(selectResultsCount);
+  const categoryCounts = useCategoryCounts();
 
   useEffect(() => {
     if (urlCategory) {
@@ -43,46 +52,88 @@ export const BrowsePage = () => {
     }
   }, [urlCategory, dispatch]);
 
-  // Fetch products from API whenever filters change in Redux
+  const buildFilters = useCallback(
+    (nextPage: number): ProductFilters => ({
+      categories: filters.categories.length > 0 ? filters.categories : undefined,
+      search: searchTerm || undefined,
+      priceMin: filters.priceMin ?? undefined,
+      priceMax: filters.priceMax ?? undefined,
+      minRating: filters.minRating ?? undefined,
+      inStockOnly: filters.inStockOnly,
+      sort: filters.sort,
+      page: nextPage,
+      limit: PAGE_SIZE,
+    }),
+    [filters, searchTerm],
+  );
+
+  // Fetch the first page whenever filters change in Redux
   useEffect(() => {
-    let cancelled = false;
+    const requestId = requestRef.current + 1;
+    requestRef.current = requestId;
 
     const fetchProducts = async () => {
-      dispatch(setFilteredProducts([]));
+      dispatch(setFilteredProducts({ products: [], total: 0 }));
       setLoading(true);
+      setLoadingMore(false);
+      setHasMore(false);
 
       try {
-        const apiFilters: ProductFilters = {
-          category: filters.categories.length > 0 ? filters.categories[0] : undefined,
-          search: searchTerm || undefined,
-          priceMin: filters.priceMin ?? undefined,
-          priceMax: filters.priceMax ?? undefined,
-          minRating: filters.minRating ?? undefined,
-          inStockOnly: filters.inStockOnly,
-          sort: filters.sort,
-          page: 1,
-          limit: 50,
-        };
+        const response = await getProducts(buildFilters(1));
 
-        const response = await getProducts(apiFilters);
-        if (!cancelled) {
-          dispatch(setFilteredProducts(response.products));
-          setLoading(false);
-        }
+        if (requestRef.current !== requestId) return;
+
+        dispatch(
+          setFilteredProducts({
+            products: response.products,
+            total: response.total,
+          }),
+        );
+        setPage(1);
+        setHasMore(response.page * response.limit < response.total);
       } catch {
-        if (!cancelled) {
-          dispatch(setFilteredProducts([]));
+        if (requestRef.current !== requestId) return;
+
+        dispatch(setFilteredProducts({ products: [], total: 0 }));
+      } finally {
+        if (requestRef.current === requestId) {
           setLoading(false);
         }
       }
     };
 
-    fetchProducts();
+    void fetchProducts();
+  }, [buildFilters, dispatch]);
 
-    return () => {
-      cancelled = true;
-    };
-  }, [filters, dispatch, searchTerm]);
+  const handleLoadMore = useCallback(async () => {
+    if (loadingMore || !hasMore) return;
+
+    const requestId = requestRef.current;
+    const nextPage = page + 1;
+    setLoadingMore(true);
+
+    try {
+      const response = await getProducts(buildFilters(nextPage));
+
+      if (requestRef.current !== requestId) return;
+
+      dispatch(
+        setFilteredProducts({
+          products: response.products,
+          total: response.total,
+          append: true,
+        }),
+      );
+      setPage(nextPage);
+      setHasMore(nextPage * response.limit < response.total);
+    } catch {
+      // Keep the products already on screen when a later page fails.
+    } finally {
+      if (requestRef.current === requestId) {
+        setLoadingMore(false);
+      }
+    }
+  }, [buildFilters, dispatch, hasMore, loadingMore, page]);
 
   const handleToggleCategory = useCallback((category: string) => {
     dispatch(toggleCategory(category));
@@ -119,6 +170,9 @@ export const BrowsePage = () => {
     (filters.sort !== "newest" ? 1 : 0);
 
   const hasActiveFilters = activeFilterCount > 0;
+
+  const categoryLabel = (categoryId: string) =>
+    mockCategories.find((category) => category.id === categoryId)?.name ?? categoryId;
 
   const renderFilterBadge = (
     label: React.ReactNode,
@@ -188,7 +242,7 @@ export const BrowsePage = () => {
                     Active filters:
                   </span>
                   {filters.categories.map((cat: string) => (
-                    renderFilterBadge(cat, () => handleToggleCategory(cat))
+                    renderFilterBadge(categoryLabel(cat), () => handleToggleCategory(cat))
                   ))}
                   {(filters.priceMin !== null || filters.priceMax !== null) && (
                     renderFilterBadge(
@@ -241,6 +295,7 @@ export const BrowsePage = () => {
               onSetMinRating={handleSetMinRating}
               onSetInStockOnly={handleSetInStockOnly}
               onSetSort={handleSetSort}
+              categoryCounts={categoryCounts}
             />
           </aside>
 
@@ -264,11 +319,28 @@ export const BrowsePage = () => {
                 </Button>
               </div>
             ) : (
-              <ProductGrid
-                products={filteredProducts}
-                title=""
-                showViewAll={false}
-              />
+              <>
+                <ProductGrid
+                  products={filteredProducts}
+                  title=""
+                  showViewAll={false}
+                />
+
+                {hasMore && (
+                  <div className="mt-10 flex flex-col items-center gap-3">
+                    <p className="text-sm text-text-muted">
+                      Showing {filteredProducts.length} of {resultsCount} products
+                    </p>
+                    <Button
+                      variant="outline"
+                      onClick={handleLoadMore}
+                      disabled={loadingMore}
+                    >
+                      {loadingMore ? "Loading more..." : "Load more products"}
+                    </Button>
+                  </div>
+                )}
+              </>
             )}
           </main>
         </div>
@@ -283,6 +355,7 @@ export const BrowsePage = () => {
         onSetMinRating={handleSetMinRating}
         onSetInStockOnly={handleSetInStockOnly}
         onSetSort={handleSetSort}
+        categoryCounts={categoryCounts}
       />
     </div>
   );

@@ -37,13 +37,12 @@ const NotFound = () => {
             {mockCategories.slice(0, 6).map((category) => (
               <Link
                 key={category.id}
-                to={`/browse?category=${category.slug}`}
+                to={`/browse?category=${category.id}`}
                 className="flex items-center gap-3 p-3 rounded-lg border border-border bg-surface hover:bg-surface-hover hover:border-primary/50 transition-colors text-left"
               >
                 <span className="text-2xl" aria-hidden="true">{category.icon}</span>
                 <div>
                   <p className="font-medium text-text-primary">{category.name}</p>
-                  <p className="text-xs text-text-muted">{category.productCount} products</p>
                 </div>
               </Link>
             ))}
