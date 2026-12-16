@@ -1,7 +1,11 @@
 import type { Request, Response } from "express";
 
 import { AppError } from "../errors/AppError.js";
-import { getProducts, getProductById } from "../services/product.service.js";
+import {
+  getCategoryCounts,
+  getProducts,
+  getProductById,
+} from "../services/product.service.js";
 import { productQuerySchema } from "../validation/product.schema.js";
 
 export async function getProductsHandler(
@@ -23,6 +27,18 @@ export async function getProductsHandler(
   response.status(200).json({
     success: true,
     data: result,
+  });
+}
+
+export async function getCategoryCountsHandler(
+  _request: Request,
+  response: Response,
+): Promise<void> {
+  const categories = await getCategoryCounts();
+
+  response.status(200).json({
+    success: true,
+    data: { categories },
   });
 }
 

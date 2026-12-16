@@ -7,6 +7,7 @@ const booleanString = z
 export const productQuerySchema = z
   .object({
     category: z.string().trim().min(1).optional(),
+    categories: z.string().trim().min(1).max(500).optional(),
     search: z.string().trim().min(1).optional(),
     priceMin: z.coerce.number().min(0).optional(),
     priceMax: z.coerce.number().min(0).optional(),
